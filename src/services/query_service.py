@@ -27,10 +27,8 @@ from src.services.storage import Storage
 
 logger = logging.getLogger(__name__)
 
-# In-memory query session cache for interactive relevance feedback iterations
-# Evicted after 2 hours or when max capacity is reached
-_QUERY_SESSIONS: Dict[str, Dict[str, Any]] = {}
-MAX_CACHED_SESSIONS = 500
+# Query sessions are rebuilt from the database on demand (see _build_session_from_db)
+# so relevance feedback works across Gunicorn workers and server restarts.
 
 
 class QueryServiceError(Exception):
@@ -320,42 +318,6 @@ class QueryService:
             logger.error(f"Failed to persist retrieval query in DB: {e}", exc_info=True)
             iter_0_id = None
 
-        # 6. Create In-Memory Query Session for Fast Relevance Feedback iterations
-        cls = self.__class__
-        cls._store_session(
-            session_id=session_id,
-            data={
-                "session_id": session_id,
-                "query_record_id": query_record_id,
-                "latest_iteration_id": iter_0_id,
-                "user_id": user_id,
-                "query_image": query_img_meta,
-                "query_features": query_features,
-                "active_descriptors": active_descriptors,
-                "weights": active_weights,
-                "metric": metric,
-                "normalization": normalization,
-                "scope": scope,
-                "category_id": category_id,
-                "top_k": top_k,
-                "candidate_features_map": candidate_features_map,
-                "image_dict": {
-                    k: {
-                        "id": v.id,
-                        "filename": v.filename,
-                        "category_id": v.category_id,
-                        "category": v.category.name if v.category else "Uncategorized",
-                        "source_type": v.source_type,
-                        "dimensions": f"{v.width}x{v.height}" if v.width and v.height else "Unknown",
-                        "file_size": v.file_size,
-                    }
-                    for k, v in image_dict.items()
-                },
-                "iterations": 0,
-                "created_at": time.time(),
-            },
-        )
-
         return {
             "success": True,
             "session_id": session_id,
@@ -383,7 +345,7 @@ class QueryService:
         re-estimates descriptor weights, updates the query centroid, and recalculates ranking.
         """
         t_start = time.perf_counter()
-        session = self._get_session(session_id)
+        session = self._build_session_from_db(session_id)
         if not session:
             raise QueryServiceError("Search session expired or not found. Please run a new visual query.", status_code=404)
 
@@ -463,11 +425,6 @@ class QueryService:
 
         t_total = (time.perf_counter() - t_start) * 1000.0
 
-        # Update session
-        session["weights"] = updated_weights
-        session["query_features"] = refined_query_features
-        session["iterations"] = iteration
-
         # Persist feedback judgments and refined iteration in DB
         query_record_id = session.get("query_record_id")
         previous_iteration_id = session.get("latest_iteration_id")
@@ -546,7 +503,6 @@ class QueryService:
                 )
 
             db.session.commit()
-            session["latest_iteration_id"] = new_iter.id
         except Exception as e:
             db.session.rollback()
             logger.error(f"Failed to persist feedback iteration in DB: {e}", exc_info=True)
@@ -564,14 +520,106 @@ class QueryService:
         }
 
     @classmethod
-    def _store_session(cls, session_id: str, data: Dict[str, Any]):
-        if len(_QUERY_SESSIONS) >= MAX_CACHED_SESSIONS:
-            # Simple eviction: drop oldest 100 sessions
-            keys = list(_QUERY_SESSIONS.keys())[:100]
-            for k in keys:
-                _QUERY_SESSIONS.pop(k, None)
-        _QUERY_SESSIONS[session_id] = data
+    def _build_session_from_db(cls, session_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Rebuild a query session from the database so relevance feedback works
+        across Gunicorn workers and server restarts (no in-memory state).
 
-    @classmethod
-    def _get_session(cls, session_id: str) -> Optional[Dict[str, Any]]:
-        return _QUERY_SESSIONS.get(session_id)
+        The session is fully derivable from persisted records:
+        - RetrievalQuery (id == session_id): owner, scope, and search configuration
+        - Latest RetrievalIteration: current query vector and feature weights
+        - ImageFeature / Image: candidate feature vectors and metadata, rebuilt
+          with the same scope/category filters used at search time.
+        """
+        query_record = db.session.get(RetrievalQuery, session_id)
+        if not query_record:
+            return None
+
+        config = query_record.configuration or {}
+        active_descriptors = [d for d in (config.get("descriptors") or list(SUPPORTED_FEATURE_TYPES)) if d in SUPPORTED_FEATURE_TYPES]
+        if not active_descriptors:
+            active_descriptors = list(SUPPORTED_FEATURE_TYPES)
+
+        latest_iter = (
+            RetrievalIteration.query
+            .filter_by(query_id=session_id)
+            .order_by(RetrievalIteration.iteration_number.desc())
+            .first()
+        )
+        if not latest_iter or not latest_iter.updated_query_vector:
+            return None
+
+        query_features = latest_iter.updated_query_vector
+        weights = latest_iter.feature_weights or {d: round(1.0 / len(active_descriptors), 4) for d in active_descriptors}
+        latest_iteration_id = latest_iter.id
+        iterations = latest_iter.iteration_number
+
+        user_id = query_record.user_id
+        scope = query_record.search_scope
+        category_id = config.get("category_id")
+        top_k = config.get("top_k", 12)
+        metric = config.get("metric", "cosine")
+        normalization = config.get("normalization", "none")
+
+        # Rebuild candidate set using the same filters as the original search
+        img_query = Image.query
+        if scope == "ghim10k":
+            img_query = img_query.filter(or_(Image.source_type == "dataset", Image.owner_id.is_(None)))
+        elif scope == "my_images":
+            img_query = img_query.filter(Image.owner_id == user_id)
+        else:  # both / all
+            img_query = img_query.filter(
+                or_(
+                    Image.source_type == "dataset",
+                    Image.owner_id.is_(None),
+                    Image.owner_id == user_id,
+                )
+            )
+        if category_id and str(category_id).strip() and category_id != "all":
+            img_query = img_query.filter(Image.category_id == str(category_id).strip())
+        if query_record.query_image_id:
+            img_query = img_query.filter(Image.id != query_record.query_image_id)
+
+        candidate_images = img_query.all()
+        candidate_ids = [img.id for img in candidate_images]
+
+        candidate_features_map: Dict[str, Dict[str, List[float]]] = {}
+        image_dict: Dict[str, Any] = {img.id: img for img in candidate_images}
+        if candidate_ids:
+            features_records = ImageFeature.query.filter(
+                ImageFeature.image_id.in_(candidate_ids),
+                ImageFeature.feature_type.in_(active_descriptors),
+            ).all()
+            for rec in features_records:
+                if rec.feature_values and "vector" in rec.feature_values:
+                    candidate_features_map.setdefault(rec.image_id, {})[rec.feature_type] = rec.feature_values["vector"]
+
+        return {
+            "session_id": session_id,
+            "query_record_id": query_record.id,
+            "latest_iteration_id": latest_iteration_id,
+            "user_id": user_id,
+            "query_features": query_features,
+            "active_descriptors": active_descriptors,
+            "weights": weights,
+            "metric": metric,
+            "normalization": normalization,
+            "scope": scope,
+            "category_id": category_id,
+            "top_k": top_k,
+            "candidate_features_map": candidate_features_map,
+            "image_dict": {
+                k: {
+                    "id": v.id,
+                    "filename": v.filename,
+                    "category_id": v.category_id,
+                    "category": v.category.name if v.category else "Uncategorized",
+                    "source_type": v.source_type,
+                    "dimensions": f"{v.width}x{v.height}" if v.width and v.height else "Unknown",
+                    "file_size": v.file_size,
+                }
+                for k, v in image_dict.items()
+            },
+            "iterations": iterations,
+            "created_at": time.time(),
+        }
