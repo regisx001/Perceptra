@@ -3,9 +3,30 @@
 
 \section{Contexte Institutionnel et Problématique}
 
-L'avènement exponentiel des technologies de numérisation, des capteurs photographiques haute résolution et des plateformes multimédias a engendré une prolifération massive de données visuelles non structurées. Face à des corpus photographiques se chiffrant en dizaines de milliers d'unités, les paradigmes traditionnels d'indexation textuelle manuelle se heurtent à une impossibilité matérielle et cognitive manifeste.
+L'évolution rapide des technologies numériques et la multiplication des
+contenus multimédias ont entraîné une croissance considérable des
+collections d'images. Cette situation soulève des défis majeurs en matière
+d'indexation, de recherche et de pertinence des résultats, rendant
+nécessaires des méthodes automatisées d'analyse du contenu visuel.
 
-Dans ce contexte scientifique et technologique stimulant, le présent projet de fin d'études s'inscrit dans le cadre du cursus de Master en Génie Informatique dispensé à la \textbf{Faculté des Sciences et Techniques de Tanger (FSTT)}, affiliée à l'\textbf{Université Abdelmalek Essaâdi}, au titre de l'année universitaire 2026--2027. Les travaux consignés dans ce rapport ont été confiés au \textbf{Groupe 13}, avec pour mission thématique d'excellence l'étude, la conception et la réalisation de la méthode d'\textbf{Estimation de la Pertinence des Descripteurs} (\textit{Feature Relevance Estimation} -- FRE) appliquée à la recherche d'images par le contenu.
+Dans ce contexte, le présent mini-projet, intitulé
+\textbf{« PERCEPTRA : Recherche Visuelle Avancée »}, s'inscrit dans le
+cadre du Master Sciences et Techniques en
+\textbf{Intelligence Artificielle et Sciences des Données} à la
+\textbf{Faculté des Sciences et Techniques de Tanger (FSTT)},
+Université Abdelmalek Essaâdi, au titre de l'année universitaire
+\textbf{2026--2027}.
+
+Réalisé dans le cadre du module
+\textbf{Vision par Ordinateur et Indexation Multimédia}, ce travail est
+mené par le \textbf{Groupe 13 -- Feature Relevance Estimation},
+composé de ZARQI Ezzoubair, El Attar Mohamed et El Gharib Mahmoud,
+sous l'encadrement du \textbf{Pr. M'hamed AIT KBIR}. Il porte sur
+l'étude et la mise en œuvre de méthodes de
+\textbf{recherche d'images par le contenu (CBIR)}, avec un intérêt
+particulier pour l'\textbf{estimation de la pertinence des descripteurs
+(FRE)}, afin d'améliorer la précision et la qualité des résultats de
+recherche.
 
 \subsection{Du Texte au Contenu Visuel}
 Pendant plusieurs décennies, la recherche iconographique a reposé sur l'indexation par mots-clés ou descriptions textuelles. Bien qu'intuitive, cette approche souffre de limitations structurelles~:
@@ -56,12 +77,12 @@ Relevance Feedback FRE & Spécificité Groupe 13 : analyse de dispersion intra/i
 \caption{Synthèse des exigences du cahier des charges de Perceptra}
 \label{tab:objectifs_projet}
 \end{table}
-
+\newpage
 Pour satisfaire ces exigences, le système déploie le pipeline fonctionnel unifié illustré sur la figure~\ref{fig:pipeline_fonctionnel}, reliant l'ingestion, la caractérisation déterministe, la recherche vectorielle et la boucle de rétroaction.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.60\textwidth]{images/01-perceptra-pipeline-fonctionnel.png}
+\includegraphics[width=1.0\textwidth]{images/01-perceptra-pipeline-fonctionnel.png}
 \caption{Pipeline fonctionnel et parcours utilisateur au sein de Perceptra}
 \label{fig:pipeline_fonctionnel}
 \end{figure}

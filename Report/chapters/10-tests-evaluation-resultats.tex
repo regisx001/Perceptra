@@ -195,6 +195,6 @@ Session de Recherche Complète (API) & 10\,761,7 ms & Requête HTTP de bout en b
 \end{table}
 
 \noindent\textbf{Diagnostic d'ingénierie et justification de la feuille de route~:}
-Le calcul de similarité vectorielle brute sur 10\,003 candidats en mémoire via un balayage exhaustif $\mathcal{O}(N \cdot D)$ consomme \textbf{8,81 secondes}. Cette charge s'explique par la désérialisation dynamique des colonnes JSON de SQLite et l'évaluation répétée de 5 métriques pour chaque paire candidat-requête. 
+Le calcul de similarité vectorielle brute sur 10\,003 candidats en mémoire via un balayage exhaustif $\mathcal{O}(N \cdot D)$ consomme \textbf{8,81 secondes}. Cette charge s'explique par la désérialisation dynamique des colonnes JSON de SQLite et l'évaluation répétée de 5 métriques pour chaque paire candidat-requête. La chronométrie affichée en production par le studio de recherche (figure~\ref{fig:ui_retrieval}) confirme cet ordre de grandeur, avec 8\,993,12~ms imputables au calcul de similarité pour 10\,003 candidats.
 
 Ce diagnostic expérimental valide parfaitement la feuille de route architecturale définie pour la version 2.0 (Chapitre~\ref{chap:conclusion})~: l'intégration d'un moteur d'indexation vectorielle approchée (\textbf{FAISS / HNSW}) permettra de découpler la recherche du volume brut de la base relationnelle et d'abaisser cette latence sous la barre des 10 millisecondes sur plus d'un million d'images.

@@ -13,6 +13,15 @@ Le développement exploite exhaustivement les \textbf{Runes} introduites par Sve
     \item \texttt{\$effect()} : Gestion déterministe des effets de bord (synchronisation API, persistance du thème).
 \end{itemize}
 
+Le point d'entrée applicatif est protégé par la page d'authentification (figure~\ref{fig:ui_auth}), bâtie sur les mêmes primitives~: la soumission du formulaire alimente un état typé déclaré par \texttt{\$state}, le message d'erreur est dérivé via \texttt{\$derived}, et la bascule de langue (FR/EN) est persistée côté client. La colonne illustrative de droite matérialise le voisinage d'une requête dans l'espace des descripteurs évoqué au chapitre~\ref{chap:recherche}~: les vignettes reliées symbolisent les plus proches voisins d'une image cible. Le séparateur «~Or continue with~» réserve l'emplacement d'une future fédération d'identité (OAuth), non activée dans cette version.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-02-auth.png}
+\caption{Page de connexion (\texttt{/login})~: formulaire e-mail / mot de passe, sélecteur de langue FR/EN et visuel de fond représentant un graphe de similarité vectorielle}
+\label{fig:ui_auth}
+\end{figure}
+
 \section{Système de Conception : Shadcn-Svelte et Tailwind CSS 4}
 
 Pour garantir une identité visuelle professionnelle et accessible, Perceptra intègre la suite de composants \textbf{Shadcn-Svelte} articulée sur les primitives accessibles de \textbf{Bits UI} et stylisée avec le moteur \textbf{Tailwind CSS 4}~:
@@ -24,26 +33,110 @@ Pour garantir une identité visuelle professionnelle et accessible, Perceptra in
 
 \section{Modules Applicatifs et Écrans Principaux}
 
-L'interface de Perceptra s'articule autour de trois espaces majeurs~:
+L'interface de Perceptra s'articule autour de huit écrans complémentaires, tous construits sur les mêmes primitives de composants et le même modèle de thème. Les figures~\ref{fig:ui_auth} à~\ref{fig:ui_overview} documentent le fonctionnement réel de la plateforme~: les captures ont été prises sur l'application en exécution (navigateur Chromium, fenêtre de $1920\times962$ pixels, thème sombre, interface bilingue) et sont reproduites à la largeur utile de la page.
 
-\subsection{1. Galerie de Médias et Organisation (\texttt{/dashboard})}
-\begin{itemize}
-    \item \textbf{Explorateur Arborescent de Catégories~:} Panneau latéral rétractable affichant l'arbre hiérarchique des dossiers créés par l'utilisateur avec comptage réactif des médias rattachés.
-    \item \textbf{Grille Réactive d'Images~:} Affichage adaptatif avec chargement paresseux (\textit{lazy loading}) des vignettes optimisées et statut favori.
-    \item \textbf{Barre d'Actions par Lot (\texttt{BatchActionBar})~:} Barre d'action flottante surgissant lors de la sélection multiple pour autoriser la suppression groupée ou l'exportation.
-\end{itemize}
+\subsection{1. Galerie de Médias et Exploration (\texttt{/dashboard/images})}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-03-gallery.png}
+\caption{Galerie principale (\texttt{/dashboard/images})~: 76 fiches médias, filtres combinés (nom, catégorie, favoris), sélecteur de densité de vignettes et défilement infini}
+\label{fig:ui_gallery}
+\end{figure}
 
-\subsection{2. Modale de Retouche et Caractérisation (\texttt{ImageDetailModal})}
-Visualiseur exhaustif des caractéristiques physiques et atelier complet de transformation non destructive~: recadrage avec règle des tiers, curseurs de redimensionnement proportionnel et rotations libres.
+La galerie (figure~\ref{fig:ui_gallery}) affiche l'intégralité des médias accessibles à l'utilisateur connecté, avec un en-tête chiffré («~All Images — 76 image records~»). Trois contrôles de filtrage — recherche par nom de fichier, sélection de catégorie et bascule «~Favorites~» — sont combinés côté client en un prédicat dérivé (\texttt{\$derived}) qui recalcule la liste sans requête réseau supplémentaire. Un sélecteur de densité (\textit{Normal}, 210~px) agit directement sur la taille des cellules et le nombre de colonnes de la grille, tandis que le défilement infini charge les pages suivantes par lots successifs. Chaque cellule consomme la route de miniatures du backend (génération $256\times256$, mise en cache disque) plutôt que l'image originale, réduisant d'un ordre de grandeur le volume transféré. La barre d'actions par lot apparaît dès qu'une sélection multiple est active, pour la suppression groupée ou l'exportation.
 
-\subsection{3. Studio de Recherche Visuelle et Rétroaction (\texttt{/search})}
-\begin{enumerate}
-    \item \textbf{Dépôt de la Requête Visuelle~:} Glisser-déposer d'une image locale ou sélection dans la galerie.
-    \item \textbf{Panneau de Configuration des Poids~:} Curseurs ergonomiques pour doser l'influence relative de chaque descripteur.
-    \item \textbf{Grille de Résultats Ordonnés~:} Restitution instantanée des $K$ images les plus proches avec badges de similarité globale, chromatique et texturale.
-    \item \textbf{Contrôles de Pertinence et FRE~:} Bouton vert (Pertinent) et bouton rouge (Non-pertinent). Le bouton «~Réestimer la pertinence (FRE)~» déclenche l'ajustement adaptatif et le réordonnancement de la collection.
-\end{enumerate}
+\subsection{2. Favoris et Collections (\texttt{/dashboard/favorites})}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-07-favorites.png}
+\caption{Écran des favoris~: regroupement chronologique par jour, filtre de catégorie et contrôle de densité d'affichage}
+\label{fig:ui_favorites}
+\end{figure}
+
+L'écran Favoris (figure~\ref{fig:ui_favorites}) exploite la table d'association \texttt{favorite\_images}~: la liste est triée par date d'ajout décroissante et regroupée par journée («~Today (23 November 2026)~»), l'en-tête rappelant le volume courant («~Favorite Images — 2 images~»). Le filtre de catégorie et le curseur de densité reprennent exactement les composants de la galerie, ce qui illustre la réutilisation du système de conception~; la levée d'un favori se réduit à la suppression d'une ligne soumise à la clé composite (\texttt{user\_id}, \texttt{image\_id}), sans aucune incidence sur le média lui-même.
+
+\subsection{3. Arborescence de Catégories (\texttt{/dashboard/categories})}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-06-categories.png}
+\caption{Gestion des catégories~: indicateurs de couverture (41 images classées sur 76) et arbre hiérarchique avec panneau de détail du nœud sélectionné}
+\label{fig:ui_categories}
+\end{figure}
+
+L'écran de catégories (figure~\ref{fig:ui_categories}) ouvre sur quatre indicateurs de synthèse~: nombre de catégories racines (4), taux d'images classées (54~\%, soit 41 médias) et non classées (46~\%, soit 35 médias). L'arbre est construit récursivement à partir de la clé étrangère réflexive \texttt{parent\_id}, chaque nœud affichant son compteur de médias (\textit{Valley}~: 16, \textit{temples}~: 25). Le panneau de droite contextualise le nœud sélectionné (chemin, parent, suppression, création de sous-catégorie) et affiche un état vide explicite lorsqu'aucun média n'y est rattaché, avec un raccourci direct vers le téléversement. Ce couplage entre statistiques agrégées et exploration arborescente est rendu possible par la sérialisation récursive décrite au chapitre~\ref{chap:donnees}.
+
+\subsection{4. Téléversement et File d'Ingestion (\texttt{/dashboard/upload})}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-05-upload.png}
+\caption{Interface de téléversement~: zone de glisser-déposer, file d'attente locale et options d'ingestion automatique des descripteurs}
+\label{fig:ui_upload}
+\end{figure}
+
+L'écran de téléversement (figure~\ref{fig:ui_upload}) combine une zone de glisser-déposer, une file d'attente locale et un panneau d'options. Les formats acceptés (JPG, JPEG, PNG, BMP, WEBP) et la limite de 32~Mo sont annoncés à l'utilisateur, puis revérifiés côté serveur par la validation MIME et l'inspection des octets d'en-tête (chapitre~\ref{chap:deploiement}). L'option «~Process after upload~» déclenche automatiquement le pipeline d'extraction (couleur + GLCM + LBP)~; sa désactivation permet de privilégier un import massif, l'extraction étant alors relancée à la demande depuis la fiche image. La file d'attente étant purement locale, l'utilisateur peut annuler un lot avant l'envoi effectif.
+
+\subsection{5. Studio de Transformation Non Destructif (\texttt{/dashboard/transform})}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-04-transform.png}
+\caption{Studio de retouche~: six outils géométriques, trois familles d'ajustements et panneau de paramètres explicites (dimensions et position du recadrage)}
+\label{fig:ui_transform}
+\end{figure}
+
+Le studio de transformation (figure~\ref{fig:ui_transform}) regroupe six familles d'opérations géométriques (recadrage, redimensionnement, rotation, retournement, cisaillement, affine) et trois familles d'ajustements photométriques (lumière, couleur, détail), complétées par des préréglages de ratio (1:1, 16:9, 9:16). L'aperçu central n'altère jamais l'original~: seule une nouvelle entité dérivée est enregistrée, et le bandeau inférieur compare explicitement la source ($400\times300$, JPEG, 20,4~Ko) au résultat recadré ($200\times150$). Le panneau de droite rend chaque paramètre éditable numériquement (largeur, hauteur, position $X$/$Y$), garantissant la reproductibilité de l'opération et sa traçabilité par \texttt{parent\_image\_id}.
+
+\subsection{6. Fiche Image et Inspection des Descripteurs (\texttt{/dashboard/images/<id>})}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-08-details.png}
+\caption{Fiche image~: métadonnées physiques, décomposition des couleurs dominantes ($k=5$) et distribution HSV sur 256 cases par canal}
+\label{fig:ui_details}
+\end{figure}
+
+La fiche image (figure~\ref{fig:ui_details}) constitue l'interface de diagnostic des descripteurs. Elle affiche les caractéristiques physiques du média, le nombre de familles extraites (trois descripteurs de couleur, deux de texture) ainsi qu'une action de vérification de la lignée. Le panneau «~Dominant Colors Clustered Analysis~» restitue les cinq centroïdes MiniBatchKMeans sous forme de barre empilée proportionnelle, du plus lourd (84,9~\%) au plus léger (1,9~\%), chaque segment étant accompagné de sa valeur chromatique. La courbe HSV à 256 cases superpose les trois canaux et affiche les pics respectifs (36,21~\%, 19,49~\%, 26,12~\%), en cohérence avec le vecteur 768-D normalisé $L_1$ décrit au chapitre~\ref{chap:descripteurs}. Cet écran rend donc tangible la structure interne de la signature visuelle exploitée par le moteur de similarité.
+
+\subsection{7. Studio de Recherche Visuelle et Rétroaction FRE (\texttt{/search})}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-09-retrieval.png}
+\caption{Studio de recherche visuelle~: paramètres de requête, douze candidats sur 10\,003 évalués avec score global et décomposition couleur/texture, et boutons de jugement pertinence}
+\label{fig:ui_retrieval}
+\end{figure}
+
+Le studio de recherche (figure~\ref{fig:ui_retrieval}) matérialise la chaîne décrite au chapitre~\ref{chap:recherche}. La colonne de gauche fixe la requête (fichier local ou sélection dans la galerie) et ses paramètres~: périmètre (\textit{Balanced Dataset}, \textit{Uploads}), filtrage par catégorie et profondeur de coupe (Top~12). La zone centrale affiche le compteur «~12 of 10\,003 evaluated~», le score global de chaque candidat (93,6~\%, 93,4~\%, 93,1~\%…) ainsi que sa décomposition «~C~» (couleur) et «~T~» (texture), qui rend l'agrégation convexe multi-descripteurs immédiatement lisible. Chaque carte porte les deux boutons de jugement (\textit{Relevant} / \textit{Irrelevant}) alimentant les ensembles $\mathcal{R}$ et $\mathcal{I}$ du moteur FRE~; le chronométrage affiché en en-tête (8\,996,52~ms, dont 3,37~ms d'extraction et 8\,993,12~ms de similarité) corrobore le profilage du chapitre~\ref{chap:evaluation}. On observe enfin que la première carte est l'image requête elle-même, à 100~\% de similarité~: cette auto-correspondance, normale en usage interactif, doit être explicitement exclue d'un protocole d'évaluation quantitatif.
+
+\section{Tableau de Bord Analytique et Télémétrie d'Usage}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/ui-01-overview.png}
+\caption{Tableau de bord d'analytique (\texttt{/dashboard})~: volume de recherches et d'itérations FRE par jour, répartition des jugements de pertinence et tendance séquentielle des latences}
+\label{fig:ui_overview}
+\end{figure}
+
+Le tableau de bord (figure~\ref{fig:ui_overview}) agrège l'historique des sessions de recherche enregistrées par le blueprint \texttt{analytics\_bp} et le service d'historique. Il expose quatre indicateurs de synthèse, deux séries temporelles et une distribution de latence, dont les valeurs observées sont récapitulées dans le tableau~\ref{tab:ui_telemetry}.
+
+\begin{table}[H]
+\centering
+\rowcolors{2}{LightGray}{white}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{6.0cm}X}
+\toprule
+\rowcolor{TableHeader}
+\color{white}Indicateur de Télémétrie & \color{white}Valeur Observée sur la Capture \\
+\midrule
+Sessions de recherche persistées & 36 (30 en périmètre global, 6 en galerie personnelle) \\
+Sessions de relevance feedback (FRE) & 10 \\
+Profondeur d'affinement moyenne & 1,44 itération par recherche \\
+Jugements de pertinence & ratio 0,36 (9 pertinents pour 25 non pertinents) \\
+Latence de recherche & min. 1~ms --- moy. 2\,834~ms --- max 9\,822~ms \\
+Fenêtre d'observation & 21 au 23 novembre 2026 \\
+\bottomrule
+\end{tabularx}
+\caption{Indicateurs de télémétrie affichés par le tableau de bord d'analytique}
+\label{tab:ui_telemetry}
+\end{table}
+
+Deux enseignements se dégagent de ces séries. D'une part, la profondeur moyenne de 1,44 itération par recherche confirme un usage réel du mécanisme FRE au-delà de la requête initiale, et le ratio de jugements (0,36) montre que l'utilisateur rejette majoritairement les candidats affichés, ce qui justifie l'intérêt d'un réordonnancement interactif. D'autre part, la distribution de latence est fortement asymétrique~: la moyenne ($\approx 2{,}8$~s) est très supérieure à la médiane visuelle du nuage, et le maximum observé (9,8~s) correspond à une recherche sur la collection complète. Cette dispersion est exactement celle que diagnostique le profilage de bout en bout du chapitre~\ref{chap:evaluation}~: le coût est dominé par le balayage exhaustif $\mathcal{O}(N \cdot D)$ et la désérialisation des vecteurs JSON, non par l'extraction des descripteurs.
 
 \section{Visualisations Analytiques et Internationalisation Bilingue}
 
-Perceptra intègre la bibliothèque \textbf{LayerChart} et \textbf{D3.js} pour restituer les histogrammes spectro-chromatiques sous forme de barres SVG colorées et tracer l'évolution des poids FRE. L'internationalisation est assurée par \textbf{Paraglide-JS}, garantissant un bilinguisme intégral (Français/Anglais) compilé statiquement avec vérification TypeScript à zéro surcharge d'exécution.
+Perceptra intègre la bibliothèque \textbf{LayerChart} et \textbf{D3.js} pour restituer les histogrammes spectro-chromatiques sous forme de courbes et de barres SVG interactives, et pour tracer l'évolution des poids FRE ainsi que les séries temporelles d'usage. Les figures~\ref{fig:ui_details} et~\ref{fig:ui_overview} illustrent ce rendu~: distribution HSV multi-canaux sur 256 cases, barre empilée des couleurs dominantes, histogramme de jugements et courbe de latence séquentielle. L'internationalisation est assurée par \textbf{Paraglide-JS}, garantissant un bilinguisme intégral (Français/Anglais) compilé statiquement avec vérification TypeScript à zéro surcharge d'exécution~; le sélecteur présent sur la page de connexion (figure~\ref{fig:ui_auth}) en constitue la démonstration la plus directe.

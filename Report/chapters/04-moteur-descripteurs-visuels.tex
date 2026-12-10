@@ -9,7 +9,7 @@ Conçu pour fonctionner de manière strictement déterministe, le moteur reçoit
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.78\textwidth]{images/05-pipeline-extraction-descripteurs.png}
+\includegraphics[width=1.0\textwidth]{images/05-pipeline-extraction-descripteurs.png}
 \caption{Pipeline d'extraction multi-facettes et construction de la signature visuelle}
 \label{fig:pipeline_descripteurs}
 \end{figure}
@@ -44,6 +44,8 @@ Les trois vecteurs normalisés de 256 dimensions sont concaténés pour former u
 \begin{equation}
 \mathbf{v}_{\text{hist}} = \big[ \tilde{h}_H(0), \dots, \tilde{h}_H(255), \; \tilde{h}_S(0), \dots, \tilde{h}_S(255), \; \tilde{h}_V(0), \dots, \tilde{h}_V(255) \big] \in \mathbb{R}^{768}
 \end{equation}
+
+Cette distribution est restituée telle quelle par l'interface de diagnostic de la plateforme (figure~\ref{fig:ui_details}), qui superpose les trois canaux et affiche les fréquences de pic par composante.
 
 \subsection{2. Moments Statistiques de Couleur 9-D (Stricker \& Orengo)}
 Pour obtenir une représentation extrêmement compacte et robuste au bruit haute fréquence, nous calculons les trois premiers moments statistiques de distribution selon le formalisme de Stricker et Orengo~\cite{stricker1995similarity}.
